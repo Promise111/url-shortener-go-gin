@@ -102,7 +102,7 @@ func registerVerifiedUser(t *testing.T, app *testApp, password string) string {
 
 	registerBodyString := fmt.Sprintf(`{"email":"%s","password":"%s","username":"%s"}`, email, password, userOneUsername)
 	registerBody := strings.NewReader(registerBodyString)
-	registerWriter := doJSON(app.r, http.MethodPost, registerURLPath, registerBody)
+	registerWriter := doJSON(app.r, http.MethodPost, registerURLPath, registerBody, "")
 
 	if registerWriter.Code != http.StatusCreated {
 		t.Fatalf("status = %d, body = %s", registerWriter.Code, registerWriter.Body.String())
@@ -130,7 +130,7 @@ func registerVerifiedUser(t *testing.T, app *testApp, password string) string {
 	verifyURLPathWithToken := fmt.Sprintf(verifyURLPath, tokenString)
 	t.Log(verifyURLPathWithToken)
 
-	verifyUserWriter := doJSON(app.r, http.MethodPost, verifyURLPathWithToken, nil)
+	verifyUserWriter := doJSON(app.r, http.MethodPost, verifyURLPathWithToken, nil, "")
 
 	if verifyUserWriter.Code != http.StatusOK {
 		t.Fatal("status = %d, body = %s", verifyUserWriter.Code, verifyUserWriter.Body.String())
@@ -140,7 +140,7 @@ func registerVerifiedUser(t *testing.T, app *testApp, password string) string {
 
 	loginRequestBody := strings.NewReader(loginRequestBodyString)
 
-	loginWriter := doJSON(app.r, http.MethodPost, loginURLPath, loginRequestBody)
+	loginWriter := doJSON(app.r, http.MethodPost, loginURLPath, loginRequestBody, "")
 
 	if loginWriter.Code != http.StatusOK {
 		t.Fatalf("status = %d, body = %s", loginWriter.Code, loginWriter.Body.String())
@@ -167,7 +167,7 @@ func TestRegisterAndLoginGate(t *testing.T) {
 
 	bodyString := fmt.Sprintf(`{"email":"%s","password":"%s","username":"%s"}`, randEmailGenerator, password, username)
 	body := strings.NewReader(bodyString)
-	registerWriter := doJSON(r, http.MethodPost, "/api/v1/auth/register", body)
+	registerWriter := doJSON(r, http.MethodPost, "/api/v1/auth/register", body, "")
 
 	if registerWriter.Code != http.StatusCreated {
 		t.Fatalf("status = %d, body = %s", registerWriter.Code, registerWriter.Body.String())
@@ -176,7 +176,7 @@ func TestRegisterAndLoginGate(t *testing.T) {
 	loginBodyString := fmt.Sprintf(`{"email":"%s","password":"%s"}`, randEmailGenerator, password)
 
 	loginBody := strings.NewReader(loginBodyString)
-	loginWriter := doJSON(r, http.MethodPost, "/api/v1/auth/login", loginBody)
+	loginWriter := doJSON(r, http.MethodPost, "/api/v1/auth/login", loginBody, "")
 
 	if loginWriter.Code != http.StatusForbidden {
 		t.Fatalf("status = %d, body = %s", loginWriter.Code, loginWriter.Body.String())
@@ -205,14 +205,14 @@ func TestRegisterAndLoginGate(t *testing.T) {
 	}
 
 	verifyURLPath := fmt.Sprintf("/api/v1/auth/verify-email?token=%s", tokenString)
-	verifyEmailWriter := doJSON(r, http.MethodPost, verifyURLPath, nil)
+	verifyEmailWriter := doJSON(r, http.MethodPost, verifyURLPath, nil, "")
 
 	if verifyEmailWriter.Code != http.StatusOK {
 		t.Fatalf("status = %d, body = %s", verifyEmailWriter.Code, verifyEmailWriter.Body.String())
 	}
 
 	loginSuccessBody := strings.NewReader(loginBodyString)
-	loginSuccessWriter := doJSON(r, http.MethodPost, "/api/v1/auth/login", loginSuccessBody)
+	loginSuccessWriter := doJSON(r, http.MethodPost, "/api/v1/auth/login", loginSuccessBody, "")
 
 	if loginSuccessWriter.Code != http.StatusOK {
 		t.Fatalf("status = %d, body = %s", loginSuccessWriter.Code, loginSuccessWriter.Body.String())
