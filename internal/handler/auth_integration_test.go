@@ -67,9 +67,12 @@ func setupTestApp(t *testing.T) *testApp {
 	return &testApp{asynq: asynqClient, cfg: cfg, pool: pool, rds: rds, r: r}
 }
 
-func doJSON(r *gin.Engine, method string, path string, body io.Reader) *httptest.ResponseRecorder {
+func doJSON(r *gin.Engine, method string, path string, body io.Reader, accessToken string) *httptest.ResponseRecorder {
 	var req = httptest.NewRequest(method, path, body)
 	req.Header.Set("Content-Type", "application/json")
+	if accessToken != "" {
+		req.Header.Set("Authorization", "Bearer "+accessToken)
+	}
 	var writer = httptest.NewRecorder()
 	r.ServeHTTP(writer, req)
 	return writer
@@ -238,7 +241,5 @@ func TestLinkOwnershipIDOR(t *testing.T) {
 
 	tokenA := registerVerifiedUser(t, app, password)
 	tokenB := registerVerifiedUser(t, app, password)
-
-
 
 }
