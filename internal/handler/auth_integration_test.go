@@ -128,7 +128,6 @@ func registerVerifiedUser(t *testing.T, app *testApp, password string) string {
 	}
 
 	verifyURLPathWithToken := fmt.Sprintf(verifyURLPath, tokenString)
-	t.Log(verifyURLPathWithToken)
 
 	verifyUserWriter := doJSON(app.r, http.MethodPost, verifyURLPathWithToken, nil, "")
 
@@ -256,7 +255,6 @@ func TestLinkOwnershipIDOR(t *testing.T) {
 	}
 
 	deleteLinkURLPath = fmt.Sprintf(deleteLinkURLPath, createLinkResp.Data.ID)
-	t.Log(deleteLinkURLPath)
 
 	deleteLinkWriter := doJSON(app.r, http.MethodDelete, deleteLinkURLPath, nil, tokenB)
 
