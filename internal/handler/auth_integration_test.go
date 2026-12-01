@@ -133,7 +133,7 @@ func registerVerifiedUser(t *testing.T, app *testApp, password string) string {
 	verifyUserWriter := doJSON(app.r, http.MethodPost, verifyURLPathWithToken, nil, "")
 
 	if verifyUserWriter.Code != http.StatusOK {
-		t.Fatal("status = %d, body = %s", verifyUserWriter.Code, verifyUserWriter.Body.String())
+		t.Fatalf("status = %d, body = %s", verifyUserWriter.Code, verifyUserWriter.Body.String())
 	}
 
 	loginRequestBodyString := fmt.Sprintf(`{"email":"%s","password":"%s"}`, email, password)
@@ -233,13 +233,35 @@ func TestRegisterAndLoginGate(t *testing.T) {
 }
 
 func TestLinkOwnershipIDOR(t *testing.T) {
-	createLinkURLPath := "/api/v1/links/"
-	deleteLinkURLPath := "/api/v1/links/"
+	createLinkURLPath := "/api/v1/links"
+	deleteLinkURLPath := "/api/v1/links/%d"
+	var createLinkResp handler.CreateLinkResponse
 
 	app := setupTestApp(t)
 	password := "MyPass234#"
 
 	tokenA := registerVerifiedUser(t, app, password)
 	tokenB := registerVerifiedUser(t, app, password)
+
+	createLinkBody := strings.NewReader(`{"long_url":"https://www.linkedin.com"}`)
+
+	createLinkWriter := doJSON(app.r, http.MethodPost, createLinkURLPath, createLinkBody, tokenA)
+
+	if createLinkWriter.Code != http.StatusCreated {
+		t.Fatalf("status = %d, body = %s", createLinkWriter.Code, createLinkWriter.Body.String())
+	}
+
+	if err := json.Unmarshal(createLinkWriter.Body.Bytes(), &createLinkResp); err != nil {
+		t.Fatalf("decode create link body: %v; raw=%s", err, createLinkWriter.Body.String())
+	}
+
+	deleteLinkURLPath = fmt.Sprintf(deleteLinkURLPath, createLinkResp.Data.ID)
+	t.Log(deleteLinkURLPath)
+
+	deleteLinkWriter := doJSON(app.r, http.MethodDelete, deleteLinkURLPath, nil, tokenB)
+
+	if deleteLinkWriter.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, body = %s", deleteLinkWriter.Code, deleteLinkWriter.Body.String())
+	}
 
 }
