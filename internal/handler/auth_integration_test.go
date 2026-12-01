@@ -84,6 +84,8 @@ func generateRandomUsername() string {
 }
 
 func registerVerifiedUser(t *testing.T, app *testApp, password string) string {
+	t.Helper()
+
 	registerURLPath := "/api/v1/auth/register"
 	loginURLPath := "/api/v1/auth/login"
 	verifyURLPath := "/api/v1/auth/verify-email?token=%s"
@@ -104,7 +106,7 @@ func registerVerifiedUser(t *testing.T, app *testApp, password string) string {
 	}
 
 	if err = json.Unmarshal(registerWriter.Body.Bytes(), &registerResp); err != nil {
-		t.Fatalf("decode register body: &v; raw=%s", err, registerWriter.Body.String())
+		t.Fatalf("decode register body: %v; raw=%s", err, registerWriter.Body.String())
 	}
 
 	if err = repository.DeleteEmailVerificationTokenByUserID(ctx, app.pool, registerResp.Data.ID); err != nil {
@@ -135,14 +137,18 @@ func registerVerifiedUser(t *testing.T, app *testApp, password string) string {
 
 	loginRequestBody := strings.NewReader(loginRequestBodyString)
 
-	loginWriter :=doJSON(app.r, http.MethodPost, loginURLPath, loginRequestBody)
+	loginWriter := doJSON(app.r, http.MethodPost, loginURLPath, loginRequestBody)
 
 	if loginWriter.Code != http.StatusOK {
 		t.Fatalf("status = %d, body = %s", loginWriter.Code, loginWriter.Body.String())
 	}
 
-	if err := json.Unmarshal(loginWriter.Body.Bytes(), loginResp); err != nil {
+	if err := json.Unmarshal(loginWriter.Body.Bytes(), &loginResp); err != nil {
 		t.Fatalf("decode login body: %v; raw=%s", err, registerWriter.Body.String())
+	}
+
+	if loginResp.Data.AccessToken == "" {
+		t.Fatalf("expected accessToken, body=%s", loginWriter.Body.String())
 	}
 
 	return loginResp.Data.AccessToken
@@ -228,12 +234,11 @@ func TestLinkOwnershipIDOR(t *testing.T) {
 	deleteLinkURLPath := "/api/v1/links/"
 
 	app := setupTestApp(t)
-	r := app.r
-
 	password := "MyPass234#"
 
-	if registerWriter.Code != http.StatusCreated {
-		t.Fatalf("Status %d, body = %s", registerWriter.Code, registerWriter.Body.String())
-	}
+	tokenA := registerVerifiedUser(t, app, password)
+	tokenB := registerVerifiedUser(t, app, password)
+
+
 
 }
