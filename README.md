@@ -20,6 +20,7 @@ Stack: **Go**, **Gin**, **PostgreSQL** (`pgx` pool), **Redis** (`go-redis` v9) f
 - JSON bind failures return structured field errors (`status`, `message`, `errors: [{ field, message }]`) using `binding` tags; field names follow `json` tags via validator `RegisterTagNameFunc`
 - Swagger UI at `/swagger/index.html` with **BearerAuth** on protected link operations
 - Docker Compose: Postgres, Redis, one-shot **migrate**, API, and worker (`Dockerfile` multi-stage build)
+- Tests: unit tests for short-code generation, opaque verification tokens, SHA-256 hashing, and `LowerTrim`; integration tests for the register → verify gate and link **IDOR** (owner-scoped 404)
 
 ## Why two kinds of URL
 
@@ -57,8 +58,9 @@ internal/
   queue/               # asynq task names + constructors (`redirect_increment`, `expire_link`, …)
   repository/          # SQL (takes context.Context; 5s timeout on the request ctx)
   router/              # Gin routes
-  shortcode/           # random base62 short-code generator
-  verificationToken/   # crypto/rand + hex opaque email-verify secret
+  shortcode/           # random base62 short-code generator (+ unit tests)
+  token/               # opaque verify secret + SHA-256 hash helpers (+ unit tests)
+  handler/*_test.go    # LowerTrim unit test; auth + IDOR integration tests (`handler_test`)
 migrations/            # Postgres DDL (000001–000009)
 Dockerfile             # multi-stage build (api + worker binaries)
 compose.yml            # postgres, redis, migrate, api, worker
@@ -111,6 +113,55 @@ Avoid `$` inside secrets that Compose reads (it treats `$name` as interpolation)
 | `REFRESH_EXPIRATION` | Refresh JWT / DB row lifetime in **seconds** (e.g. `604800` = 7 days) |
 | `PORT` | HTTP listen port and Swagger host |
 | `REDIS_ADDR` | Redis `host:port` (`go-redis` `Options.Addr`) |
+| `TEST_DATABASE_URL` | Integration tests only (host Postgres; Compose maps **5433**) |
+| `TEST_REDIS` | Integration tests only (host Redis; Compose maps **6380**) |
+
+## Testing
+
+```bash
+go test ./...
+```
+
+### Unit
+
+No Docker required. Packages under test:
+
+| Package | What |
+|---|---|
+| `internal/shortcode` | Generated length + alphabet; non-positive length |
+| `internal/token` | Opaque hex token length/charset; SHA-256 hex hash stability |
+| `internal/handler` | `LowerTrim` table test (`package handler`) |
+
+```bash
+go test ./internal/shortcode ./internal/token ./internal/handler -run 'TestGenerate|TestHash|TestLowerTrim|TestGenerateVerification' -v -count=1
+```
+
+### Integration
+
+`internal/handler/auth_integration_test.go` uses **`package handler_test`** (external test package) so it can import `router` without an import cycle (`handler` ← `router` ← `handler`).
+
+Helpers in that file: `setupTestApp` (DB + Redis + Gin), `doJSON` (optional `Authorization: Bearer`), `registerVerifiedUser` (fixture: register → plant known verify token → verify → login → access token).
+
+| Test | Asserts |
+|---|---|
+| `TestRegisterAndLoginGate` | Register **201** → login **403** (unverified) → verify → login **200** + non-empty access/refresh |
+| `TestLinkOwnershipIDOR` | User A creates a link; user B `DELETE`/`GET` that id → **404**; user A `DELETE` → **204** |
+
+Needs a reachable Postgres + Redis (Compose ports are fine). Put these in root `.env` (loaded from the test via `../../.env` because `go test` runs with cwd = the package dir):
+
+```env
+TEST_DATABASE_URL=postgres://app:secret@localhost:5433/shortener?sslmode=disable
+TEST_REDIS=localhost:6380
+```
+
+```bash
+docker compose up -d postgres redis migrate   # or full stack
+go test ./internal/handler -v -count=1 -run 'TestRegisterAndLoginGate|TestLinkOwnershipIDOR'
+```
+
+If `TEST_*` is unset or the dependency is down, those tests **`t.Skip`**. Wrong HTTP status or empty tokens → **`t.Fatalf`** (product/fixture failure, not “environment missing”).
+
+Owner-scoped routes return **404** (not **403**) when the row is missing **or** belongs to someone else, so ids cannot be enumerated via existence leaks.
 
 ## Run
 
