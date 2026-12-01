@@ -234,6 +234,7 @@ func TestRegisterAndLoginGate(t *testing.T) {
 func TestLinkOwnershipIDOR(t *testing.T) {
 	createLinkURLPath := "/api/v1/links"
 	deleteLinkURLPath := "/api/v1/links/%d"
+	getLinkURLPath := "/api/v1/links/%d"
 	var createLinkResp handler.CreateLinkResponse
 
 	app := setupTestApp(t)
@@ -260,6 +261,20 @@ func TestLinkOwnershipIDOR(t *testing.T) {
 
 	if deleteLinkWriter.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, body = %s", deleteLinkWriter.Code, deleteLinkWriter.Body.String())
+	}
+
+	getLinkURLPath = fmt.Sprintf(getLinkURLPath, createLinkResp.Data.ID)
+
+	getLinkWriter := doJSON(app.r, http.MethodGet, getLinkURLPath, nil, tokenB)
+
+	if getLinkWriter.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, body = %s", getLinkWriter.Code, getLinkWriter.Body.String())
+	}
+
+	deleteLinkTokenAWriter := doJSON(app.r, http.MethodDelete, deleteLinkURLPath, nil, tokenA)
+
+	if deleteLinkTokenAWriter.Code != http.StatusNoContent {
+		t.Fatalf("status = %d, body = %s", deleteLinkTokenAWriter.Code, deleteLinkTokenAWriter.Body.String())
 	}
 
 }
