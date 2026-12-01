@@ -75,15 +75,84 @@ func doJSON(r *gin.Engine, method string, path string, body io.Reader) *httptest
 	return writer
 }
 
-func generateRandomEmail () string {
+func generateRandomEmail() string {
 	return fmt.Sprintf("u-%d@test.local", time.Now().UnixNano())
+}
+
+func generateRandomUsername() string {
+	return fmt.Sprintf("user%d", time.Now().UnixNano())
+}
+
+func registerVerifiedUser(t *testing.T, app *testApp, password string) string {
+	registerURLPath := "/api/v1/auth/register"
+	loginURLPath := "/api/v1/auth/login"
+	verifyURLPath := "/api/v1/auth/verify-email?token=%s"
+
+	email := generateRandomEmail()
+	userOneUsername := generateRandomUsername()
+	var registerResp handler.CreateUserResponse
+	var loginResp handler.LoginResponse
+	var err error
+	var ctx context.Context = t.Context()
+
+	registerBodyString := fmt.Sprintf(`{"email":"%s","password":"%s","username":"%s"}`, email, password, userOneUsername)
+	registerBody := strings.NewReader(registerBodyString)
+	registerWriter := doJSON(app.r, http.MethodPost, registerURLPath, registerBody)
+
+	if registerWriter.Code != http.StatusCreated {
+		t.Fatalf("status = %d, body = %s", registerWriter.Code, registerWriter.Body.String())
+	}
+
+	if err = json.Unmarshal(registerWriter.Body.Bytes(), &registerResp); err != nil {
+		t.Fatalf("decode register body: &v; raw=%s", err, registerWriter.Body.String())
+	}
+
+	if err = repository.DeleteEmailVerificationTokenByUserID(ctx, app.pool, registerResp.Data.ID); err != nil {
+		t.Fatalf("failed to delete email verification token: %s", err)
+	}
+
+	tokenString, err := token.GenerateVerificationToken()
+	if err != nil {
+		t.Fatalf("failed to generate email verification token: %s", err)
+	}
+
+	tokenHash := token.HashToken(tokenString)
+
+	if err = repository.CreateEmailVerificationToken(ctx, app.pool, tokenHash, registerResp.Data.ID); err != nil {
+		t.Fatalf("failed to create email verification token: %s", err)
+	}
+
+	verifyURLPathWithToken := fmt.Sprintf(verifyURLPath, tokenString)
+	t.Log(verifyURLPathWithToken)
+
+	verifyUserWriter := doJSON(app.r, http.MethodPost, verifyURLPathWithToken, nil)
+
+	if verifyUserWriter.Code != http.StatusOK {
+		t.Fatal("status = %d, body = %s", verifyUserWriter.Code, verifyUserWriter.Body.String())
+	}
+
+	loginRequestBodyString := fmt.Sprintf(`{"email":"%s","password":"%s"}`, email, password)
+
+	loginRequestBody := strings.NewReader(loginRequestBodyString)
+
+	loginWriter :=doJSON(app.r, http.MethodPost, loginURLPath, loginRequestBody)
+
+	if loginWriter.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", loginWriter.Code, loginWriter.Body.String())
+	}
+
+	if err := json.Unmarshal(loginWriter.Body.Bytes(), loginResp); err != nil {
+		t.Fatalf("decode login body: %v; raw=%s", err, registerWriter.Body.String())
+	}
+
+	return loginResp.Data.AccessToken
 }
 
 func TestRegisterAndLoginGate(t *testing.T) {
 	app := setupTestApp(t)
 
 	randEmailGenerator := generateRandomEmail()
-	username := fmt.Sprintf("user%d", time.Now().UnixNano())
+	username := generateRandomUsername()
 	password := "MyPass234#"
 	r := app.r
 
@@ -152,4 +221,19 @@ func TestRegisterAndLoginGate(t *testing.T) {
 	if loginResp.Data.RefreshToken == "" {
 		t.Fatalf("expected refreshToken, body=%s", loginSuccessWriter.Body.String())
 	}
+}
+
+func TestLinkOwnershipIDOR(t *testing.T) {
+	createLinkURLPath := "/api/v1/links/"
+	deleteLinkURLPath := "/api/v1/links/"
+
+	app := setupTestApp(t)
+	r := app.r
+
+	password := "MyPass234#"
+
+	if registerWriter.Code != http.StatusCreated {
+		t.Fatalf("Status %d, body = %s", registerWriter.Code, registerWriter.Body.String())
+	}
+
 }
