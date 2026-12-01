@@ -621,17 +621,22 @@ paths:
       - auth
   /api/v1/health:
     get:
-      description: Returns the health status of the API and services it depends on.
+      description: 'Readiness probe: Pings Postgres and Redis (short timeout). 200
+        when both are ok; 503 when either is down. Response always includes status,
+        service_status, checks.postgres, checks.redis, and message — not a flat {status,
+        message} only.'
       operationId: healthCheck
       produces:
       - application/json
       responses:
         "200":
-          description: OK
+          description: "Both dependencies ok — example: {\\\"status\\\":true,\\\"service_status\\\":\\\"ok\\\",\\\"checks\\\":{\\\"postgres\\\":\\\"ok\\\",\\\"redis\\\":\\\"ok\\\"},\\\"message\\\":\\\"\U0001F4AA
+            Shortener API is up and running!\\\"}"
           schema:
             $ref: '#/definitions/handler.HealthResponse'
         "503":
-          description: Service Unavailable
+          description: 'Dependency down — example: {\"status\":false,\"service_status\":\"unavailable\",\"checks\":{\"postgres\":\"ok\",\"redis\":\"error\"},\"message\":\"Service
+            unavailable\"}'
           schema:
             $ref: '#/definitions/handler.HealthResponse'
       summary: Health check

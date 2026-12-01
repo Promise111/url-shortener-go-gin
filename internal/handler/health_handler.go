@@ -22,15 +22,15 @@ type HealthResponse struct {
 	Message       string `json:"message" example:"💪 Shortener API is up and running!"`
 }
 
-// HealthHandler reports the status of API, Postgres and Redis. 
+// HealthHandler reports readiness of the API (Postgres + Redis Ping).
 //
 //	@Summary		Health check
-//	@Description	Returns the health status of the API and services it depends on.
+//	@Description	Readiness probe: Pings Postgres and Redis (short timeout). 200 when both are ok; 503 when either is down. Response always includes status, service_status, checks.postgres, checks.redis, and message — not a flat {status, message} only.
 //	@Tags			health
 //	@ID				healthCheck
 //	@Produce		json
-//	@Success		200	{object}	HealthResponse
-//	@Failure		503 {object}	HealthResponse
+//	@Success		200	{object}	HealthResponse	"Both dependencies ok — example: {\"status\":true,\"service_status\":\"ok\",\"checks\":{\"postgres\":\"ok\",\"redis\":\"ok\"},\"message\":\"💪 Shortener API is up and running!\"}"
+//	@Failure		503	{object}	HealthResponse	"Dependency down — example: {\"status\":false,\"service_status\":\"unavailable\",\"checks\":{\"postgres\":\"ok\",\"redis\":\"error\"},\"message\":\"Service unavailable\"}"
 //	@Router			/api/v1/health [get]
 func HealthHandler(pool *pgxpool.Pool, rds *redis.Client) gin.HandlerFunc {
 	return func(c *gin.Context) {
