@@ -153,6 +153,9 @@ func registerVerifiedUser(t *testing.T, app *testApp, password string) string {
 		t.Fatalf("expected accessToken, body=%s", loginWriter.Body.String())
 	}
 
+	t.Cleanup(func() {
+		_, _ = app.pool.Exec(context.Background(), `DELETE FROM users WHERE email = $1`, email)
+	})
 	return loginResp.Data.AccessToken
 }
 
@@ -229,6 +232,11 @@ func TestRegisterAndLoginGate(t *testing.T) {
 	if loginResp.Data.RefreshToken == "" {
 		t.Fatalf("expected refreshToken, body=%s", loginSuccessWriter.Body.String())
 	}
+
+	t.Cleanup(func() {
+		_, _ = app.pool.Exec(context.Background(),
+			`DELETE FROM users WHERE email = $1`, randEmailGenerator)
+	})
 }
 
 func TestLinkOwnershipIDOR(t *testing.T) {
