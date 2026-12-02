@@ -164,6 +164,8 @@ go test ./internal/handler -v -count=1 -run 'TestRegisterAndLoginGate|TestLinkOw
 
 If `TEST_*` is unset or the dependency is down, those tests **`t.Skip`**. Wrong HTTP status or empty tokens → **`t.Fatalf`** (product/fixture failure, not “environment missing”).
 
+After each integration/E2E test, `t.Cleanup` deletes created users by email (`ON DELETE CASCADE` clears links, refresh tokens, and verification tokens). Redis keys are not cleared.
+
 Owner-scoped routes return **404** (not **403**) when the row is missing **or** belongs to someone else, so ids cannot be enumerated via existence leaks.
 
 ## Run
