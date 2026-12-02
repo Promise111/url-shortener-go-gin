@@ -12,6 +12,7 @@ import (
 
 func TestPublicRedirectE2E(t *testing.T) {
 	createLinkURLPath := "/api/v1/links"
+	disableLinkURLPath := "/api/v1/links/%d"
 	visitLinkURLPath := "/%s"
 	var createLinkResp handler.CreateLinkResponse
 
@@ -35,7 +36,7 @@ func TestPublicRedirectE2E(t *testing.T) {
 	if createLinkResp.Data.LongURL == "" {
 		t.Fatalf("Link URL = %q", createLinkResp.Data.LongURL)
 	}
-	
+
 	if createLinkResp.Data.ShortCode == "" {
 		t.Fatalf("Link short code = %q", createLinkResp.Data.ShortCode)
 	}
@@ -56,5 +57,20 @@ func TestPublicRedirectE2E(t *testing.T) {
 
 	if visitLinkNotFoundWriter.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, body = %s", visitLinkNotFoundWriter.Code, visitLinkNotFoundWriter.Body.String())
+	}
+
+	disableLinkURLPath = fmt.Sprintf(disableLinkURLPath, createLinkResp.Data.ID)
+	disableLinkBody := strings.NewReader(`{"status":"disabled"}`)
+	disableLinkWriter := doJSON(app.r, http.MethodPatch, disableLinkURLPath, disableLinkBody, token)
+
+	if disableLinkWriter.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", disableLinkWriter.Code, disableLinkWriter.Body.String())
+	}
+
+	visitDisabledLinkURLPath := fmt.Sprintf(visitLinkURLPath, createLinkResp.Data.ShortCode)
+	visitDisabledLinkWriter := doJSON(app.r, http.MethodGet, visitDisabledLinkURLPath, nil, "")
+
+	if visitDisabledLinkWriter.Code != http.StatusGone {
+		t.Fatalf("status = %d, body = %s", visitDisabledLinkWriter.Code, visitDisabledLinkWriter.Body.String())
 	}
 }
